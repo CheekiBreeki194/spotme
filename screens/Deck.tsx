@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Image, Animated, PanResponder, Modal, ActivityIndicator, StyleSheet, Pressable } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Location from "expo-location";
 import { supabase } from "../lib/supabase";
 import { Alert } from "../lib/alert";
-import { Btn, H, C, SW } from "../lib/ui";
+import { getPosition, locationHelp } from "../lib/location";
+import { Btn, H, Input, C, SW } from "../lib/ui";
 
 const MARGIN = 12;
 
@@ -90,6 +92,41 @@ function Card({ card, onDecide, w, h }: any) {
   );
 }
 
+// Fallback when GPS is blocked: search for your town (free OpenStreetMap search) and use that.
+function CityFinder({ onPick }: any) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState<any[]>([]);
+  const [note, setNote] = useState("");
+  const go = async () => {
+    if (q.trim().length < 2) return;
+    setNote("Searching…"); setRes([]);
+    try {
+      const j = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q.trim())}&limit=6&lang=en`).then((r) => r.json());
+      const out = (j.features || []).filter((f: any) => f.properties?.name && f.geometry?.coordinates).map((f: any) => ({
+        key: `${f.properties.osm_type}${f.properties.osm_id}`, name: f.properties.name,
+        sub: [f.properties.state, f.properties.country].filter(Boolean).join(", "),
+        lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0],
+      }));
+      setRes(out); setNote(out.length ? "" : "No place found. Try another spelling.");
+    } catch { setNote("Search isn’t reachable right now. Try again in a moment."); }
+  };
+  return (
+    <View style={{ width: "100%", marginTop: 8 }}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Input value={q} onChangeText={setQ} placeholder="Your town or city" autoCapitalize="words" style={{ flex: 1 }} onSubmitEditing={go} returnKeyType="search" />
+        <Btn alt title="Search" onPress={go} style={{ paddingHorizontal: 16 }} />
+      </View>
+      {!!note && <Text style={{ color: C.mute, marginTop: 8 }}>{note}</Text>}
+      {res.map((r) => (
+        <Pressable key={r.key} onPress={() => onPick(r.lat, r.lng)} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+          <Text style={{ color: C.ink, fontWeight: "700" }}>{r.name}</Text>
+          {!!r.sub && <Text style={{ color: C.mute, fontSize: 13 }}>{r.sub}</Text>}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function MatchModal({ matched, me, onPlan, onClose }: any) {
   const other = matched?.card;
   const size = 132;
@@ -114,7 +151,32 @@ export function MatchModal({ matched, me, onPlan, onClose }: any) {
   );
 }
 
-export default function Deck({ onMatch, profile }: any) {
+function LocationPrompt({ onDone }: any) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try {
+      const p = await getPosition(15000);
+      const { error } = await supabase.rpc("set_my_location", { p_lat: p.lat, p_lng: p.lng });
+      if (error) throw error;
+      onDone();
+    } catch (e: any) { Alert.alert("Couldn’t set your location", e?.code ? e.message : locationHelp(e)); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ margin: 20, padding: 22, backgroundColor: C.surface, borderRadius: 24, borderWidth: 1, borderColor: C.line, gap: 10 }}>
+      <H>Turn on your location</H>
+      <Text style={{ color: C.mute, lineHeight: 21 }}>
+        SpotMe shows you people near you, and shows you to them. Your location isn’t set yet, so nobody can see you and you can’t see anyone. Only a rounded distance is ever shown to others.
+      </Text>
+      <Btn title={busy ? "Finding you…" : "Allow location"} onPress={go} disabled={busy} />
+    </View>
+  );
+}
+
+export default function Deck({ onMatch, profile, onProfileChanged }: any) {
+  const hasLoc = !!profile?.location;
+  const [locBusy, setLocBusy] = useState(false);
   const base: number = profile?.max_distance_km ?? 25;
   const distFlex: boolean = profile?.distance_flex ?? true;
   const ageFlex: boolean = profile?.age_flex ?? true;
@@ -152,7 +214,34 @@ export default function Deck({ onMatch, profile }: any) {
     setLoading(false);
     if (!list.length && !error && !declined.current) offerWiden();
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (hasLoc) load(); else setLoading(false); }, [hasLoc]);
+
+  // No saved location yet: use it silently if the phone already allowed it.
+  useEffect(() => {
+    if (hasLoc) return;
+    Location.getForegroundPermissionsAsync().then((p) => { if (p.granted) grabGps(); }).catch(() => {});
+  }, []);
+
+  const saveLoc = async (lat: number, lng: number) => {
+    const { error } = await supabase.rpc("set_my_location", { p_lat: lat, p_lng: lng });
+    if (error) return Alert.alert("Couldn’t save your location", error.message);
+    onProfileChanged?.();
+  };
+  const grabGps = async () => {
+    setLocBusy(true);
+    try {
+      const perm = await Location.requestForegroundPermissionsAsync();
+      if (!perm.granted) Alert.alert("Location is blocked", "Allow location for this app or site in your phone settings, or search for your town below.");
+      else {
+        const c: any = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error("Took too long. Try searching for your town instead.")), 15000)),
+        ]);
+        await saveLoc(c.coords.latitude, c.coords.longitude);
+      }
+    } catch (e: any) { Alert.alert("Couldn’t read your location", e.message); }
+    setLocBusy(false);
+  };
 
   // Stack used up: fetch more, and if nobody is left in range, offer to widen.
   useEffect(() => { if (!loading && cards.length === 0 && !err) load(); }, [cards.length]);
@@ -195,6 +284,18 @@ export default function Deck({ onMatch, profile }: any) {
     else if (data) setMatched({ id: data, card });
   };
 
+  if (profile && !profile.location) return <LocationPrompt onDone={() => onProfileChanged?.()} />;
+  if (!hasLoc) return (
+    <View style={{ flex: 1, padding: 24, alignItems: "center" }}>
+      <H style={{ marginTop: 40 }}>Where are you?</H>
+      <Text style={{ color: C.mute, textAlign: "center", marginVertical: 12 }}>
+        SpotMe needs your area to show people nearby, and so they can see you. Others only ever see a rounded distance, never your exact spot.
+      </Text>
+      <Btn title="Use my location" onPress={grabGps} disabled={locBusy} style={{ width: "100%" }} />
+      <Text style={{ color: C.mute, marginTop: 18 }}>or</Text>
+      <CityFinder onPick={saveLoc} />
+    </View>
+  );
   if (loading) return <ActivityIndicator color={C.gold} style={{ marginTop: 80 }} />;
   const [top, next] = cards;
   const w = box.width - MARGIN * 2;

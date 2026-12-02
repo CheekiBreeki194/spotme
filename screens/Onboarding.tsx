@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ScrollView, View, Text, Image, Pressable, Modal } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import * as Location from "expo-location";
+import { getPosition } from "../lib/location";
 import { supabase } from "../lib/supabase";
 import { Alert } from "../lib/alert";
 import GymSearch from "../lib/GymSearch";
@@ -73,15 +73,7 @@ export default function Onboarding({ session, profile, onDone, onSettings }: any
   useEffect(() => {
     if (profile?.home_gym_id)
       supabase.from("gyms").select("id,name").eq("id", profile.home_gym_id).maybeSingle().then(({ data }) => data && setGym(data));
-    (async () => {
-      try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.granted) {
-          const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          setPos({ lat: p.coords.latitude, lng: p.coords.longitude });
-        }
-      } catch {}
-    })();
+    getPosition(8000).then(setPos).catch(() => {});
   }, []);
 
   const toggle = (arr: string[], set: any, v: string) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
@@ -153,19 +145,13 @@ export default function Onboarding({ session, profile, onDone, onSettings }: any
       music_service: service || null, music_profile_url: musicUrl.trim() || null,
     });
     if (error) { setBusy(false); return Alert.alert("Couldn’t save", error.message); }
-    try {
-      let p = pos;
-      if (!p) {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.granted) {
-          const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          p = { lat: c.coords.latitude, lng: c.coords.longitude };
-        }
-      }
-      if (p) await supabase.rpc("set_my_location", { p_lat: p.lat, p_lng: p.lng });
-      else Alert.alert("Location is off", "SpotMe needs your area to show people nearby. Allow location access for this app or site.");
-    } catch (e: any) {
-      Alert.alert("Couldn’t read your location", e.message);
+    let p = pos;
+    if (!p) { try { p = await getPosition(10000); } catch {} }
+    if (p) {
+      const { error: le } = await supabase.rpc("set_my_location", { p_lat: p.lat, p_lng: p.lng });
+      if (le) Alert.alert("Couldn’t save your location", le.message);
+    } else {
+      Alert.alert("Location not set yet", "Nobody can see you until your location is set. You can do it any time from the Discover tab or Settings.");
     }
     setBusy(false);
     onDone();

@@ -75,7 +75,7 @@ function Root() {
   else if (!session) body = <Auth />;
   else if (profile === null) body = <Onboarding session={session} profile={null} onDone={loadProfile} />;
   else if (settingsOpen) body = <Settings session={session} profile={profile} onBack={() => setSettingsOpen(false)} onChanged={loadProfile} onTheme={() => setThemeVer((v) => v + 1)} />;
-  else if (tab === "deck") body = <Deck onMatch={openChatByMatch} profile={profile} />;
+  else if (tab === "deck") body = <Deck onMatch={openChatByMatch} profile={profile} onProfileChanged={loadProfile} />;
   else if (tab === "workouts") body = <WorkoutsHub me={session.user.id} onOpenChat={openChatByMatch} onChanged={refreshLikes} />;
   else if (tab === "prs") body = <PRs />;
   else if (tab === "likes") body = <AddedYou onMatch={openChatByMatch} onChanged={refreshLikes} profile={profile} />;

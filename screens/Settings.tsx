@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, Switch, Modal } from "react-native";
-import * as Location from "expo-location";
+import { getPosition, locationHelp } from "../lib/location";
 import { supabase } from "../lib/supabase";
 import { Alert } from "../lib/alert";
 import { Btn, Chip, H, Input, C, THEMES } from "../lib/ui";
@@ -75,13 +75,12 @@ export default function Settings({ session, profile, onBack, onChanged, onTheme 
   };
   const updateLocation = async () => {
     try {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return Alert.alert("Location is off", "Allow location access for this app or site, then try again.");
-      const c = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const { error } = await supabase.rpc("set_my_location", { p_lat: c.coords.latitude, p_lng: c.coords.longitude });
+      const p = await getPosition(12000);
+      const { error } = await supabase.rpc("set_my_location", { p_lat: p.lat, p_lng: p.lng });
       if (error) throw error;
       Alert.alert("Location updated");
-    } catch (e: any) { Alert.alert("Couldn’t update location", e.message); }
+      onChanged();
+    } catch (e: any) { Alert.alert("Couldn’t update location", e?.code ? e.message : locationHelp(e)); }
   };
   const send = async (kind: string) => {
     if (msg.trim().length < 5) return Alert.alert("Write a few words first");
