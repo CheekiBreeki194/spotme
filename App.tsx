@@ -5,6 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { supabase } from "./lib/supabase";
 import { C } from "./lib/ui";
 import { loadTheme } from "./lib/theme";
+import TabBar from "./lib/TabBar";
 import Auth from "./screens/Auth";
 import Onboarding from "./screens/Onboarding";
 import Deck from "./screens/Deck";
@@ -98,21 +99,8 @@ function Root() {
         </View>
         <View style={{ flex: 1 }}>{body}</View>
         {profile && (
-          <View style={{ flexDirection: "row", backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingBottom: insets.bottom }}>
-            {tabs.map(([k, label]) => (
-              <Pressable key={k} style={{ flex: 1, paddingVertical: 14, alignItems: "center" }}
-                onPress={() => { setSettingsOpen(false); setTab(k); if (k !== "buddies") setChat(null); }}>
-                <View>
-                  <Text style={{ color: tab === k && !settingsOpen ? C.gold : C.mute, fontWeight: "700", fontSize: 13 }}>{label}</Text>
-                  {(k === "likes" ? likes : k === "workouts" ? pending : 0) > 0 && (
-                    <Text style={{ position: "absolute", top: -9, right: -14, backgroundColor: C.gold, color: C.onGold, fontWeight: "800", fontSize: 10, paddingHorizontal: 5, borderRadius: 8, overflow: "hidden" }}>
-                      {k === "likes" ? likes : pending}
-                    </Text>
-                  )}
-                </View>
-              </Pressable>
-            ))}
-          </View>
+          <TabBar tabs={tabs} tab={settingsOpen ? "me" : tab} bottom={insets.bottom} badges={{ likes, workouts: pending }}
+            onSelect={(k: string) => { setSettingsOpen(false); setTab(k); if (k !== "buddies") setChat(null); }} />
         )}
       </View>
     </View>

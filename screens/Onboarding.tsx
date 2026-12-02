@@ -94,29 +94,37 @@ export default function Onboarding({ session, profile, onDone, onSettings }: any
   };
 
   const addPhoto = async () => {
-    if (photos.length >= 3) return;
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.7, allowsEditing: true, aspect: [4, 5], base64: true });
+    const room = 3 - photos.length;
+    if (room <= 0) return;
+    const r = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"], quality: 0.7, base64: true,
+      allowsMultipleSelection: true, selectionLimit: room,
+    });
     if (r.canceled) return;
     setBusy(true);
-    try {
-      const a = r.assets[0];
-      let buf: ArrayBuffer;
-      const b64 = a.base64 ?? (a.uri.startsWith("data:") ? a.uri.split(",")[1] : null);
-      if (b64) {
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        buf = bytes.buffer;
-      } else {
-        buf = await (await fetch(a.uri)).arrayBuffer();
+    const urls: string[] = [];
+    let i = 0;
+    for (const a of r.assets.slice(0, room)) {
+      try {
+        let buf: ArrayBuffer;
+        const b64 = a.base64 ?? (a.uri.startsWith("data:") ? a.uri.split(",")[1] : null);
+        if (b64) {
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          buf = bytes.buffer;
+        } else {
+          buf = await (await fetch(a.uri)).arrayBuffer();
+        }
+        const path = `${uid}/${Date.now()}-${i++}.jpg`;
+        const { error } = await supabase.storage.from("profile-photos").upload(path, buf, { contentType: "image/jpeg" });
+        if (error) throw error;
+        urls.push(supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl);
+      } catch (e: any) {
+        Alert.alert("Couldn’t upload one photo", e.message);
       }
-      const path = `${uid}/${Date.now()}.jpg`;
-      const { error } = await supabase.storage.from("profile-photos").upload(path, buf, { contentType: "image/jpeg" });
-      if (error) throw error;
-      setPhotos((p) => [...p, supabase.storage.from("profile-photos").getPublicUrl(path).data.publicUrl]);
-    } catch (e: any) {
-      Alert.alert("Upload failed", e.message);
     }
+    setPhotos((p) => [...p, ...urls].slice(0, 3));
     setBusy(false);
   };
 
@@ -198,7 +206,7 @@ export default function Onboarding({ session, profile, onDone, onSettings }: any
           </Pressable>
         )}
       </View>
-      {photos.length > 0 && <Text style={{ color: C.mute, marginTop: 6, fontSize: 12 }}>Tap a photo to view or remove it.</Text>}
+      <Text style={{ color: C.mute, marginTop: 6, fontSize: 12 }}>Tap + to pick several photos at once.{photos.length > 0 ? " Tap a photo to view or remove it." : ""}</Text>
 
       <Label>Experience</Label>
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
