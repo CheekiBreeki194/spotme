@@ -1,0 +1,78 @@
+name: Publish web version
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        run: |
+          npm ci
+          npx expo install react-dom react-native-web
+
+      - name: Set the web address path
+        run: |
+          echo "BASE=/${GITHUB_REPOSITORY#*/}" >> "$GITHUB_ENV"
+          node -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync('app.json'));a.expo.experiments={...(a.expo.experiments||{}),baseUrl:'/'+process.env.GITHUB_REPOSITORY.split('/')[1]};fs.writeFileSync('app.json',JSON.stringify(a,null,2))"
+
+      - name: Build the web app
+        run: npx expo export --platform web
+
+      - name: Make it addable to the iPhone home screen
+        run: |
+          node - <<'JS'
+          const fs = require("fs");
+          const dir = "dist";
+          const base = process.env.BASE || "";
+          let html = fs.readFileSync(dir + "/index.html", "utf8");
+          const tags = `<link rel="manifest" href="${base}/manifest.json" />
+          <link rel="apple-touch-icon" href="${base}/apple-touch-icon.png" />
+          <meta name="apple-mobile-web-app-capable" content="yes" />
+          <meta name="mobile-web-app-capable" content="yes" />
+          <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+          <meta name="apple-mobile-web-app-title" content="SpotMe" />
+          <meta name="theme-color" content="#2A170C" />`;
+          html = html.replace("</head>", tags + "\n</head>");
+          fs.writeFileSync(dir + "/index.html", html);
+          fs.writeFileSync(dir + "/manifest.json", JSON.stringify({
+            name: "SpotMe", short_name: "SpotMe", start_url: base + "/", scope: base + "/",
+            display: "standalone", background_color: "#2A170C", theme_color: "#2A170C",
+            icons: [{ src: base + "/apple-touch-icon.png", sizes: "1024x1024", type: "image/png" }],
+          }));
+          fs.copyFileSync("assets/icon.png", dir + "/apple-touch-icon.png");
+          JS
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
