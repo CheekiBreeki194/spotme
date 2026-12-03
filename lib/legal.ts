@@ -4,6 +4,17 @@ export const CONTACT_EMAIL = "contact@spotme.example"; // TODO: replace with you
 type Doc = { title: string; sections: { h: string; p: string }[] };
 
 export const DOCS: Record<string, Doc> = {
+  guidelines: {
+    title: "Community Guidelines",
+    sections: [
+      { h: "Be real", p: "Use your own name and recent photos of yourself. No fake profiles, no impersonation, and no one under 18." },
+      { h: "Be respectful", p: "No harassment, hate, threats, bullying or unwanted sexual messages. If someone says no, stop." },
+      { h: "Keep it clean", p: "No nudity or sexual content, no violence, and no illegal content in photos, bios or chats." },
+      { h: "No spam or scams", p: "No selling, promoting, asking for money, or pushing people to other apps." },
+      { h: "Stay safe", p: "Meet at a gym or another public place, tell a friend where you’re going, and leave if anything feels wrong." },
+      { h: "What happens if you break the rules", p: `We remove content and suspend or ban accounts, with zero tolerance for harassment and underage users. Use Report or Block on any profile or chat. Contact: ${CONTACT_EMAIL}.` },
+    ],
+  },
   privacy: {
     title: "Privacy Policy",
     sections: [

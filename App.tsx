@@ -13,6 +13,7 @@ import AddedYou from "./screens/AddedYou";
 import WorkoutsHub from "./screens/WorkoutsHub";
 import PRs from "./screens/PRs";
 import Settings from "./screens/Settings";
+import NewPassword from "./screens/NewPassword";
 import { BuddyList, Chat } from "./screens/Buddies";
 
 export default function App() {
@@ -30,12 +31,14 @@ function Root() {
   const [likes, setLikes] = useState(0);
   const [pending, setPending] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [recovery, setRecovery] = useState(false);
 
   useEffect(() => { loadTheme().then(() => setThemeReady(true)); }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") setRecovery(true);
       setSession(s);
       if (!s) { setSettingsOpen(false); setTab("deck"); setChat(null); }
     });
@@ -71,7 +74,8 @@ function Root() {
   if (!themeReady) return <View style={{ flex: 1, backgroundColor: "#2A170C" }} />;
 
   let body: any;
-  if (session === undefined || (session && profile === undefined)) body = <ActivityIndicator color={C.onGold} style={{ marginTop: 120 }} />;
+  if (recovery && session) body = <NewPassword onDone={() => setRecovery(false)} />;
+  else if (session === undefined || (session && profile === undefined)) body = <ActivityIndicator color={C.onGold} style={{ marginTop: 120 }} />;
   else if (!session) body = <Auth />;
   else if (profile === null) body = <Onboarding session={session} profile={null} onDone={loadProfile} />;
   else if (settingsOpen) body = <Settings session={session} profile={profile} onBack={() => setSettingsOpen(false)} onChanged={loadProfile} onTheme={() => setThemeVer((v) => v + 1)} />;

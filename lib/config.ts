@@ -1,3 +1,3 @@
-// Paste your Google Places API key between the quotes (see instructions).
-// While it is empty, gym search only finds gyms already saved in the database.
-export const GOOGLE_PLACES_KEY = "";
+// Optional: your web address (used in confirmation and password-reset emails).
+// Leave empty to use the "Site URL" you set in Supabase.
+export const WEB_URL = ""; // e.g. "https://yourname.github.io/spotme/"

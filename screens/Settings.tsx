@@ -241,6 +241,7 @@ export default function Settings({ session, profile, onBack, onChanged, onTheme 
 
       <Section title="Legal" />
       <Box>
+        <LinkRow label="Community Guidelines" onPress={() => setView("doc:guidelines")} />
         <LinkRow label="Terms of Service" onPress={() => setView("doc:terms")} />
         <LinkRow label="Licenses" onPress={() => setView("doc:licenses")} />
       </Box>

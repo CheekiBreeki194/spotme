@@ -4,6 +4,7 @@ import { Alert } from "../lib/alert";
 import { supabase } from "../lib/supabase";
 import { Btn, H, C, SW } from "../lib/ui";
 import { CardBody, Photo, MatchModal } from "./Deck";
+import SafetyMenu from "../lib/SafetyMenu";
 
 const TILE = (SW - 40 - 12) / 2;
 
@@ -12,6 +13,7 @@ export default function AddedYou({ onMatch, onChanged, profile }: any) {
   const [sel, setSel] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [matched, setMatched] = useState<any>(null);
+  const [safety, setSafety] = useState(false);
   const { height: wh } = useWindowDimensions();
 
   const load = useCallback(async () => {
@@ -60,6 +62,14 @@ export default function AddedYou({ onMatch, onChanged, profile }: any) {
         </View>
       </ScrollView>
 
+      <SafetyMenu visible={safety && !!sel} person={sel} me={profile?.id} context="profile" onClose={() => setSafety(false)}
+        onDone={(kind: string) => {
+          const who = sel;
+          setSafety(false); setSel(null);
+          setRows((r) => (r || []).filter((x) => x.id !== who.id));
+          if (kind === "report") supabase.rpc("swipe", { p_target: who.id, p_direction: "pass" });
+          onChanged();
+        }} />
       <MatchModal matched={matched} me={profile} onClose={() => setMatched(null)} onPlan={() => { const id = matched.id; setMatched(null); onMatch(id); }} />
       <Modal visible={!!sel} animationType="slide" onRequestClose={() => setSel(null)}>
         <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: 40, alignItems: "center" }}>
@@ -72,6 +82,7 @@ export default function AddedYou({ onMatch, onChanged, profile }: any) {
             <Btn alt title="Pass" style={{ flex: 1 }} disabled={busy} onPress={() => decide("pass")} />
             <Btn title="Lift back" style={{ flex: 1 }} disabled={busy} onPress={() => decide("like")} />
           </View>
+          <Btn alt title="Report or block" style={{ width: "90%", marginBottom: 10 }} onPress={() => setSafety(true)} />
           <Btn alt title="Close" style={{ width: "90%" }} onPress={() => setSel(null)} />
         </View>
       </Modal>

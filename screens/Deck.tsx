@@ -6,6 +6,7 @@ import { supabase } from "../lib/supabase";
 import { Alert } from "../lib/alert";
 import { getPosition, locationHelp } from "../lib/location";
 import { Btn, H, Input, C, SW } from "../lib/ui";
+import SafetyMenu from "../lib/SafetyMenu";
 
 const MARGIN = 12;
 
@@ -177,6 +178,7 @@ function LocationPrompt({ onDone }: any) {
 export default function Deck({ onMatch, profile, onProfileChanged }: any) {
   const hasLoc = !!profile?.location;
   const [locBusy, setLocBusy] = useState(false);
+  const [safetyFor, setSafetyFor] = useState<any>(null);
   const base: number = profile?.max_distance_km ?? 25;
   const distFlex: boolean = profile?.distance_flex ?? true;
   const ageFlex: boolean = profile?.age_flex ?? true;
@@ -276,6 +278,15 @@ export default function Deck({ onMatch, profile, onProfileChanged }: any) {
   };
   const notNow = () => { declined.current = true; setAsk(null); };
 
+  const afterSafety = (kind: string) => {
+    const c = safetyFor;
+    setSafetyFor(null);
+    if (!c) return;
+    swiped.current.add(c.id);
+    setCards((cs) => cs.filter((x) => x.id !== c.id));
+    if (kind === "report") supabase.rpc("swipe", { p_target: c.id, p_direction: "pass" });
+  };
+
   const decide = async (card: any, dir: "like" | "pass") => {
     swiped.current.add(card.id);
     setCards((c) => c.filter((x) => x.id !== card.id));
@@ -312,6 +323,9 @@ export default function Deck({ onMatch, profile, onProfileChanged }: any) {
             </View>
           )}
           <Card key={top.id} card={top} onDecide={decide} w={w} h={h} />
+          <Pressable style={st.more} onPress={() => setSafetyFor(top)} hitSlop={8}>
+            <Text style={{ color: "#fff", fontWeight: "900", letterSpacing: 1 }}>•••</Text>
+          </Pressable>
           <View style={st.btns} pointerEvents="box-none">
             <Pressable style={[st.round, { borderColor: C.bad }]} onPress={() => decide(top, "pass")}>
               <Text style={{ color: C.bad, fontSize: 28, fontWeight: "900" }}>✕</Text>
@@ -353,6 +367,7 @@ export default function Deck({ onMatch, profile, onProfileChanged }: any) {
         </View>
       </Modal>
 
+      <SafetyMenu visible={!!safetyFor} person={safetyFor} me={profile?.id} context="profile" onClose={() => setSafetyFor(null)} onDone={afterSafety} />
       <MatchModal matched={matched} me={profile} onClose={() => setMatched(null)} onPlan={() => { const id = matched.id; setMatched(null); onMatch(id); }} />
     </View>
   );
@@ -366,6 +381,7 @@ const makeSt = () => StyleSheet.create({
   fit: { position: "absolute", top: 16, left: 14, backgroundColor: C.gold, color: C.onGold, fontWeight: "800", paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
   tag: { color: "#fff", borderWidth: 1, borderColor: "rgba(255,255,255,0.45)", borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, marginRight: 6, marginBottom: 6, fontSize: 12 },
   stamp: { position: "absolute", top: 50, fontSize: 30, fontWeight: "900", borderWidth: 4, paddingHorizontal: 10, borderRadius: 10, backgroundColor: "rgba(20,10,4,0.6)" },
+  more: { position: "absolute", top: 22, right: MARGIN + 12, width: 48, height: 32, borderRadius: 16, backgroundColor: "rgba(20,10,4,0.55)", alignItems: "center", justifyContent: "center" },
   btns: { position: "absolute", bottom: 20, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 28 },
   round: { width: 72, height: 72, borderRadius: 36, backgroundColor: "rgba(20,12,6,0.92)", borderWidth: 2, borderColor: C.line, alignItems: "center", justifyContent: "center", elevation: 8 },
   go: { backgroundColor: C.gold, borderColor: C.gold, shadowColor: C.gold, shadowOpacity: 0.7, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },

@@ -114,7 +114,7 @@ export function Chat({ buddy, me, onBack, onGone }: any) {
   };
   const report = async (reason: string) => {
     setMenu(null);
-    const { error } = await supabase.from("reports").insert({ reporter_id: me, reported_id: buddy.buddy_id, reason });
+    const { error } = await supabase.from("reports").insert({ reporter_id: me, reported_id: buddy.buddy_id, reason, context: "chat" });
     Alert.alert(error ? "Couldn’t send report" : "Report sent", error?.message || "Thanks. We’ll review it.");
   };
 
@@ -178,7 +178,7 @@ export function Chat({ buddy, me, onBack, onGone }: any) {
             ) : (
               <>
                 <H style={{ fontSize: 18 }}>What’s wrong?</H>
-                {["harassment", "fake", "inappropriate", "spam", "other"].map((r) => (
+                {["harassment", "fake", "inappropriate", "spam", "underage", "other"].map((r) => (
                   <Btn key={r} alt title={r[0].toUpperCase() + r.slice(1)} onPress={() => report(r)} />
                 ))}
                 <Btn alt title="Cancel" onPress={() => setMenu(null)} />
